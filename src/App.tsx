@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Clock, Flag, RefreshCw, Volume2 } from 'lucide-react';
+import { ArrowLeftRight, Clock, Flag, RefreshCw, Volume2 } from 'lucide-react';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PWAInstallButton } from './components/PWAInstallButton';
 
@@ -475,16 +475,16 @@ export default function App() {
 
   return (
     <div
-      className={`relative h-full w-full font-sans ${
+      className={`relative flex h-full w-full flex-col font-sans ${
         isFlashing ? 'flash-bg' : 'bg-black'
       }`}
     >
       {/* Top Status Bar */}
-      <header className="fixed top-0 right-0 left-0 z-10 flex items-center gap-2 px-3 pt-[calc(env(safe-area-inset-top,0px)+6px)] pb-1.5 text-[13px]">
+      <header className="z-10 flex shrink-0 items-center gap-1.5 px-3 pt-[calc(env(safe-area-inset-top,0px)+4px)] pb-1 text-[12px] sm:gap-2 sm:text-[13px]">
         <button
           type="button"
           onClick={requestWakeLock}
-          className={`inline-flex min-h-[40px] items-center gap-1.5 bg-transparent px-1 py-2 text-left font-inherit ${
+          className={`inline-flex min-h-[38px] items-center gap-1.5 bg-transparent px-1 py-1.5 text-left whitespace-nowrap font-inherit ${
             wakeLockActive ? 'text-[#9a9a9a]' : 'text-[#ffb020]'
           }`}
         >
@@ -495,7 +495,7 @@ export default function App() {
           />
           <span>
             {!wakeLockSupported
-              ? 'Wake lock unsupported'
+              ? 'No wake lock'
               : wakeLockActive
               ? 'Screen stays on'
               : 'Screen may turn off'}
@@ -505,7 +505,7 @@ export default function App() {
         <button
           type="button"
           onClick={ensureAudioReady}
-          className={`inline-flex min-h-[40px] items-center gap-1.5 bg-transparent px-1 py-2 text-left font-inherit ${
+          className={`inline-flex min-h-[38px] items-center gap-1.5 bg-transparent px-1 py-1.5 text-left whitespace-nowrap font-inherit ${
             soundReady ? 'text-[#9a9a9a]' : 'text-[#ffb020]'
           }`}
         >
@@ -514,16 +514,28 @@ export default function App() {
               soundReady ? 'bg-[#18ff4d]' : 'bg-[#ffb020]'
             }`}
           />
-          <span>{soundReady ? 'Sound ready' : 'Sound: tap here'}</span>
+          <span>{soundReady ? 'Sound ready' : 'Sound: tap'}</span>
         </button>
 
-        <div className="ml-auto flex items-center gap-2">
+        {target === null && setupScreen !== 'choose' && (
+          <button
+            type="button"
+            onClick={() => setSetupScreen('choose')}
+            aria-label="Change start mode"
+            title="Change start mode"
+            className="inline-flex min-h-[34px] min-w-[34px] items-center justify-center rounded-lg border border-neutral-800 bg-black px-2 text-[#9a9a9a] transition hover:text-white active:bg-neutral-900"
+          >
+            <ArrowLeftRight className="h-4 w-4" />
+          </button>
+        )}
+
+        <div className="ml-auto flex items-center gap-1.5">
           <PWAInstallButton />
           {!fullscreenActive && canFullscreen && (
             <button
               type="button"
               onClick={goFullscreen}
-              className="min-h-[40px] bg-transparent px-1.5 py-2 text-[13px] text-[#9a9a9a]"
+              className="min-h-[38px] bg-transparent px-1.5 py-1.5 text-[12px] whitespace-nowrap text-[#9a9a9a] sm:text-[13px]"
             >
               Fullscreen
             </button>
@@ -533,7 +545,7 @@ export default function App() {
 
       {/* Active Countdown Screen */}
       {target !== null ? (
-        <main className="absolute inset-0 flex flex-col justify-between px-4 pt-14 pb-[calc(16px+env(safe-area-inset-bottom,0px))]">
+        <main className="flex min-h-0 flex-1 flex-col justify-between px-4 pt-2 pb-[calc(16px+env(safe-area-inset-bottom,0px))]">
           <div className="flex min-h-0 flex-1 flex-col items-center justify-center">
             <div className="mb-[1vh] text-[1rem] text-[#9a9a9a]">
               {activeMode === 'fleet'
@@ -598,94 +610,85 @@ export default function App() {
         </main>
       ) : setupScreen === 'choose' ? (
         /* Screen 1: Start Mode Selector */
-        <main className="absolute inset-0 flex flex-col justify-center gap-4 px-4 pt-14 pb-[calc(16px+env(safe-area-inset-bottom,0px))]">
-          <div className="mb-1 text-center">
-            <p className="m-0 text-[0.9rem] text-[#9a9a9a]">Time now</p>
-            <div className="mt-1 font-mono text-[min(9vw,8vh)] leading-none font-bold text-[#ff2a1f] tabular-nums">
-              {formatClock(new Date(nowMs))}
+        <main className="flex min-h-0 flex-1 flex-col justify-between overflow-y-auto px-4 pt-3 pb-[calc(14px+env(safe-area-inset-bottom,0px))]">
+          <div className="my-auto flex flex-col gap-3.5">
+            <div className="flex items-baseline justify-center gap-3">
+              <span className="text-[0.95rem] text-[#9a9a9a]">Time now</span>
+              <span className="font-mono text-[min(8.5vw,7.5vh)] leading-none font-bold text-[#ff2a1f] tabular-nums">
+                {formatClock(new Date(nowMs))}
+              </span>
             </div>
+
+            <p className="m-0 text-center text-[0.9rem] font-medium tracking-wide text-[#9a9a9a] uppercase">
+              Select start mode
+            </p>
+
+            <button
+              type="button"
+              onClick={() => chooseMode('fleet')}
+              className="flex min-h-[88px] items-center gap-4 rounded-2xl border-2 border-[#ff2a1f] bg-[#ff2a1f] px-5 py-3.5 text-left text-black transition active:bg-[#ff6a60]"
+            >
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-black/15">
+                <Flag className="h-6 w-6 text-black" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-[1.15rem] font-bold leading-tight">
+                  Fleet Start (5 min signal)
+                </div>
+                <div className="mt-1 text-[0.88rem] leading-snug text-black/80">
+                  All boats start together on committee boat signal
+                </div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => chooseMode('clock')}
+              className="flex min-h-[88px] items-center gap-4 rounded-2xl border-2 border-[#ff2a1f] bg-black px-5 py-3.5 text-left text-[#ff2a1f] transition active:bg-[#2a0805]"
+            >
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#ff2a1f]/40 bg-[#ff2a1f]/10">
+                <Clock className="h-6 w-6 text-[#ff2a1f]" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-[1.15rem] font-bold leading-tight">
+                  Staggered Start (Clock time)
+                </div>
+                <div className="mt-1 text-[0.88rem] leading-snug text-[#9a9a9a]">
+                  Pursuit / individual start at fixed hh:mm:ss
+                </div>
+              </div>
+            </button>
           </div>
 
-          <p className="m-0 text-center text-[0.95rem] font-medium tracking-wide text-[#9a9a9a] uppercase">
-            Select start mode
-          </p>
-
-          <button
-            type="button"
-            onClick={() => chooseMode('fleet')}
-            className="flex min-h-[96px] items-center gap-4 rounded-2xl border-2 border-[#ff2a1f] bg-[#ff2a1f] px-5 py-4 text-left text-black transition active:bg-[#ff6a60]"
-          >
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-black/15">
-              <Flag className="h-6 w-6 text-black" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="text-[1.2rem] font-bold leading-tight">
-                Fleet Start (5 min signal)
-              </div>
-              <div className="mt-1 text-[0.9rem] leading-snug text-black/80">
-                All boats start together on committee boat signal
-              </div>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => chooseMode('clock')}
-            className="flex min-h-[96px] items-center gap-4 rounded-2xl border-2 border-[#ff2a1f] bg-black px-5 py-4 text-left text-[#ff2a1f] transition active:bg-[#2a0805]"
-          >
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#ff2a1f]/40 bg-[#ff2a1f]/10">
-              <Clock className="h-6 w-6 text-[#ff2a1f]" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="text-[1.2rem] font-bold leading-tight">
-                Staggered Start (Clock time)
-              </div>
-              <div className="mt-1 text-[0.9rem] leading-snug text-[#9a9a9a]">
-                Pursuit / individual start at fixed hh:mm:ss
-              </div>
-            </div>
-          </button>
-
-          <div className="mt-1 flex gap-3">
+          <div className="mt-3 flex flex-col gap-2">
             <button
               type="button"
               onClick={handleTestSound}
-              className="inline-flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-[14px] border-2 border-[#555] bg-black px-[18px] text-[1rem] font-semibold text-[#9a9a9a] active:bg-[#2a0805]"
+              className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[14px] border-2 border-[#555] bg-black px-[18px] text-[1rem] font-semibold text-[#9a9a9a] active:bg-[#2a0805]"
             >
               <Volume2 className="h-4 w-4" />
               Test sound
             </button>
-          </div>
 
-          <p className="m-0 text-center text-[0.82rem] leading-[1.4] text-[#777]">
-            Install as app for fullscreen without the address bar and full offline readiness.
-          </p>
+            <p className="m-0 text-center text-[0.8rem] leading-[1.35] text-[#777]">
+              Install as app for fullscreen without the address bar and full offline readiness.
+            </p>
+          </div>
         </main>
       ) : setupScreen === 'fleet-setup' ? (
         /* Screen 2: Fleet Start (5-4-1-0 Committee Boat Signal) */
-        <main className="absolute inset-0 flex flex-col justify-between px-4 pt-14 pb-[calc(16px+env(safe-area-inset-bottom,0px))]">
-          <div>
-            <button
-              type="button"
-              onClick={() => setSetupScreen('choose')}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-neutral-800 bg-black px-3 py-1.5 text-sm font-medium text-[#9a9a9a] active:bg-neutral-900"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              Change start mode
-            </button>
-          </div>
-
-          <div className="flex flex-col gap-5">
-            <div className="text-center">
-              <p className="m-0 text-[0.9rem] text-[#9a9a9a]">Fleet start · Time now</p>
-              <div className="mt-1 font-mono text-[min(8vw,7vh)] leading-none font-bold text-[#ff2a1f] tabular-nums">
+        <main className="flex min-h-0 flex-1 flex-col justify-between overflow-y-auto px-4 pt-3 pb-[calc(14px+env(safe-area-inset-bottom,0px))]">
+          <div className="my-auto flex flex-col gap-4">
+            <div className="flex items-baseline justify-center gap-3">
+              <span className="text-[0.95rem] text-[#9a9a9a]">Time now</span>
+              <span className="font-mono text-[min(8.5vw,7.5vh)] leading-none font-bold text-[#ff2a1f] tabular-nums">
                 {formatClock(new Date(nowMs))}
-              </div>
+              </span>
             </div>
 
             <div>
               <p className="mb-2 text-center text-[0.9rem] text-[#9a9a9a]">
-                Countdown length
+                Fleet countdown length
               </p>
               <div className="flex gap-3">
                 {FLEET_PRESETS.map((mins) => {
@@ -698,7 +701,7 @@ export default function App() {
                         setFleetMinutes(mins);
                         saveStorage(STORE.fleetMin, String(mins));
                       }}
-                      className={`min-h-[54px] flex-1 rounded-[14px] border-2 font-mono text-[1.25rem] font-bold transition ${
+                      className={`min-h-[50px] flex-1 rounded-[14px] border-2 font-mono text-[1.2rem] font-bold transition ${
                         selected
                           ? 'border-[#ff2a1f] bg-[#ff2a1f]/20 text-[#ff2a1f]'
                           : 'border-[#444] bg-black text-[#9a9a9a]'
@@ -715,21 +718,21 @@ export default function App() {
               type="button"
               onPointerDown={() => startFleetCountdown(fleetMinutes)}
               onClick={() => startFleetCountdown(fleetMinutes)}
-              className="min-h-[104px] rounded-2xl border-2 border-[#ff2a1f] bg-[#ff2a1f] px-5 text-[1.6rem] font-extrabold tracking-wide text-black active:bg-[#ff6a60]"
+              className="min-h-[96px] rounded-2xl border-2 border-[#ff2a1f] bg-[#ff2a1f] px-5 text-[1.55rem] font-extrabold tracking-wide text-black active:bg-[#ff6a60]"
             >
               START {fleetMinutes}:00 NOW
             </button>
 
-            <p className="m-0 text-center text-[0.85rem] leading-[1.45] text-[#9a9a9a]">
+            <p className="m-0 text-center text-[0.84rem] leading-[1.4] text-[#9a9a9a]">
               Triggers immediately on touch. Signals at 4:00, 1:00, every 10s in final minute, last 5s &amp; start gun.
             </p>
           </div>
 
-          <div className="flex gap-3">
+          <div className="mt-3 flex gap-3">
             <button
               type="button"
               onClick={handleTestSound}
-              className="inline-flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-[14px] border-2 border-[#555] bg-black px-[18px] text-[1rem] font-semibold text-[#9a9a9a] active:bg-[#2a0805]"
+              className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-[14px] border-2 border-[#555] bg-black px-[18px] text-[1rem] font-semibold text-[#9a9a9a] active:bg-[#2a0805]"
             >
               <Volume2 className="h-4 w-4" />
               Test sound
@@ -738,25 +741,16 @@ export default function App() {
         </main>
       ) : (
         /* Screen 3: Staggered Start (Clock time hh:mm:ss) */
-        <main className="absolute inset-0 flex flex-col justify-between px-4 pt-14 pb-[calc(16px+env(safe-area-inset-bottom,0px))]">
-          <div>
-            <button
-              type="button"
-              onClick={() => setSetupScreen('choose')}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-neutral-800 bg-black px-3 py-1.5 text-sm font-medium text-[#9a9a9a] active:bg-neutral-900"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              Change start mode
-            </button>
-          </div>
-
-          <div className="flex flex-col justify-center gap-4">
-            <p className="m-0 text-center text-[0.95rem] text-[#9a9a9a]">Time now</p>
-            <div className="text-center font-mono text-[min(9vw,9vh)] leading-none font-bold text-[#ff2a1f] tabular-nums">
-              {formatClock(new Date(nowMs))}
+        <main className="flex min-h-0 flex-1 flex-col justify-between overflow-y-auto px-4 pt-3 pb-[calc(14px+env(safe-area-inset-bottom,0px))]">
+          <div className="my-auto flex flex-col gap-3">
+            <div className="flex items-baseline justify-center gap-3">
+              <span className="text-[0.95rem] text-[#9a9a9a]">Time now</span>
+              <span className="font-mono text-[min(8.5vw,7.5vh)] leading-none font-bold text-[#ff2a1f] tabular-nums">
+                {formatClock(new Date(nowMs))}
+              </span>
             </div>
 
-            <p className="mt-[1.5vh] mb-0 text-center text-[0.95rem] text-[#9a9a9a]">
+            <p className="m-0 text-center text-[0.95rem] text-[#9a9a9a]">
               Start time (hh:mm:ss)
             </p>
 
@@ -775,9 +769,9 @@ export default function App() {
                 onChange={(e) => handleFieldChange(0, e.target.value, setHours, minuteRef)}
                 onBlur={() => handleFieldBlur(hours, setHours)}
                 onKeyDown={(e) => handleFieldKeyDown(e, hours)}
-                className="w-[26vw] max-w-[200px] select-text rounded-xl border-2 border-[#ff2a1f] bg-black py-[0.05em] text-center font-mono text-[min(17vw,24vh)] font-bold text-[#ff2a1f] caret-[#ff2a1f] focus:outline-3 focus:outline-offset-2 focus:outline-white"
+                className="w-[26vw] max-w-[175px] select-text rounded-xl border-2 border-[#ff2a1f] bg-black py-[0.04em] text-center font-mono text-[min(14vw,19vh)] font-bold text-[#ff2a1f] caret-[#ff2a1f] focus:outline-3 focus:outline-offset-2 focus:outline-white"
               />
-              <span className="text-[min(12vw,17vh)]">:</span>
+              <span className="text-[min(10vw,14vh)]">:</span>
               <input
                 ref={minuteRef}
                 type="text"
@@ -792,9 +786,9 @@ export default function App() {
                 onChange={(e) => handleFieldChange(1, e.target.value, setMinutes, secondRef)}
                 onBlur={() => handleFieldBlur(minutes, setMinutes)}
                 onKeyDown={(e) => handleFieldKeyDown(e, minutes, hourRef)}
-                className="w-[26vw] max-w-[200px] select-text rounded-xl border-2 border-[#ff2a1f] bg-black py-[0.05em] text-center font-mono text-[min(17vw,24vh)] font-bold text-[#ff2a1f] caret-[#ff2a1f] focus:outline-3 focus:outline-offset-2 focus:outline-white"
+                className="w-[26vw] max-w-[175px] select-text rounded-xl border-2 border-[#ff2a1f] bg-black py-[0.04em] text-center font-mono text-[min(14vw,19vh)] font-bold text-[#ff2a1f] caret-[#ff2a1f] focus:outline-3 focus:outline-offset-2 focus:outline-white"
               />
-              <span className="text-[min(12vw,17vh)]">:</span>
+              <span className="text-[min(10vw,14vh)]">:</span>
               <input
                 ref={secondRef}
                 type="text"
@@ -809,28 +803,28 @@ export default function App() {
                 onChange={(e) => handleFieldChange(2, e.target.value, setSeconds)}
                 onBlur={() => handleFieldBlur(seconds, setSeconds)}
                 onKeyDown={(e) => handleFieldKeyDown(e, seconds, minuteRef)}
-                className="w-[26vw] max-w-[200px] select-text rounded-xl border-2 border-[#ff2a1f] bg-black py-[0.05em] text-center font-mono text-[min(17vw,24vh)] font-bold text-[#ff2a1f] caret-[#ff2a1f] focus:outline-3 focus:outline-offset-2 focus:outline-white"
+                className="w-[26vw] max-w-[175px] select-text rounded-xl border-2 border-[#ff2a1f] bg-black py-[0.04em] text-center font-mono text-[min(14vw,19vh)] font-bold text-[#ff2a1f] caret-[#ff2a1f] focus:outline-3 focus:outline-offset-2 focus:outline-white"
               />
             </div>
 
-            <p role="alert" className="m-0 min-h-[1.4em] text-center text-white">
+            <p role="alert" className="m-0 min-h-[1.2em] text-center text-sm text-white">
               {error}
             </p>
 
             <button
               type="button"
               onClick={startClockCountdown}
-              className="min-h-[60px] rounded-[14px] border-2 border-[#ff2a1f] bg-[#ff2a1f] px-[18px] text-[1.15rem] font-semibold text-black active:bg-[#ff6a60]"
+              className="min-h-[56px] rounded-[14px] border-2 border-[#ff2a1f] bg-[#ff2a1f] px-[18px] text-[1.15rem] font-semibold text-black active:bg-[#ff6a60]"
             >
               Start countdown
             </button>
           </div>
 
-          <div className="flex gap-3">
+          <div className="mt-3 flex gap-3">
             <button
               type="button"
               onClick={handleTestSound}
-              className="inline-flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-[14px] border-2 border-[#555] bg-black px-[18px] text-[1rem] font-semibold text-[#9a9a9a] active:bg-[#2a0805]"
+              className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-[14px] border-2 border-[#555] bg-black px-[18px] text-[1rem] font-semibold text-[#9a9a9a] active:bg-[#2a0805]"
             >
               <Volume2 className="h-4 w-4" />
               Test sound
