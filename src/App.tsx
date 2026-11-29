@@ -55,6 +55,28 @@ function getDigitSizeClass(length: number): string {
   return 'text-[min(16.4vw,48vh)]';
 }
 
+/**
+ * Isolated live clock so setup inputs never re-render every 50ms while typing.
+ */
+const LiveClock: React.FC = () => {
+  const [clockText, setClockText] = useState(() => formatClock(new Date()));
+
+  useEffect(() => {
+    const update = () => setClockText(formatClock(new Date()));
+    const id = setInterval(update, 250);
+    return () => clearInterval(id);
+  }, []);
+
+  return (
+    <div className="flex items-baseline justify-center gap-3">
+      <span className="text-[0.95rem] text-[#9a9a9a]">Time now</span>
+      <span className="font-mono text-[min(8.5vw,7.5vh)] leading-none font-bold text-[#ff2a1f] tabular-nums">
+        {clockText}
+      </span>
+    </div>
+  );
+};
+
 export default function App() {
   const [hours, setHours] = useState('');
   const [minutes, setMinutes] = useState('');
@@ -82,7 +104,7 @@ export default function App() {
     return null;
   });
 
-  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [countdownNowMs, setCountdownNowMs] = useState(() => Date.now());
   const [wakeLockActive, setWakeLockActive] = useState(false);
   const [wakeLockSupported] = useState(() => 'wakeLock' in navigator);
   const [soundReady, setSoundReady] = useState(false);
@@ -95,6 +117,7 @@ export default function App() {
   const hourRef = useRef<HTMLInputElement>(null);
   const minuteRef = useRef<HTMLInputElement>(null);
   const secondRef = useRef<HTMLInputElement>(null);
+  const freshFocusRef = useRef<number | null>(null);
 
   const audioCtxRef = useRef<AudioContext | null>(null);
   const scheduledRef = useRef<Set<string>>(new Set());
@@ -288,14 +311,13 @@ export default function App() {
     };
   }, [ensureAudioReady, requestWakeLock, syncAudioStatus, syncFullscreen]);
 
-  // High-frequency tick loop (50ms)
+  // High-frequency tick loop (50ms) ONLY while a countdown is active
   useEffect(() => {
+    if (target === null) return;
     const id = setInterval(() => {
       const now = Date.now();
-      setNowMs(now);
-      if (target !== null) {
-        scheduleAudio(now, target, activeMode);
-      }
+      setCountdownNowMs(now);
+      scheduleAudio(now, target, activeMode);
     }, 50);
     return () => clearInterval(id);
   }, [activeMode, scheduleAudio, target]);
@@ -303,7 +325,6 @@ export default function App() {
   const startFleetCountdown = useCallback(
     (mins: number) => {
       const now = Date.now();
-      // Guard against duplicate pointerdown/click firing within 300ms
       if (now - lastFleetTriggerRef.current < 300) return;
       lastFleetTriggerRef.current = now;
 
@@ -315,7 +336,6 @@ export default function App() {
       const nextTarget = now + durationSec * 1000;
 
       stopAllAudio();
-      // Prevent immediate cue beep at the exact second the user starts or syncs
       scheduledRef.current.add(`${nextTarget}:${durationSec}`);
 
       saveStorage(STORE.mode, 'fleet');
@@ -324,7 +344,7 @@ export default function App() {
       setSetupScreen('fleet-setup');
       setError('');
       setTarget(nextTarget);
-      setNowMs(now);
+      setCountdownNowMs(now);
     },
     [ensureAudioReady, goFullscreen, requestWakeLock, stopAllAudio]
   );
@@ -369,7 +389,7 @@ export default function App() {
     setSetupScreen('clock-setup');
     setError('');
     setTarget(nextTarget);
-    setNowMs(Date.now());
+    setCountdownNowMs(Date.now());
   }, [ensureAudioReady, goFullscreen, hours, minutes, requestWakeLock, seconds, stopAllAudio]);
 
   const cancelCountdown = useCallback(() => {
@@ -388,15 +408,40 @@ export default function App() {
     setSetupScreen(mode === 'fleet' ? 'fleet-setup' : 'clock-setup');
   };
 
+  const handleFieldFocus = (idx: 0 | 1 | 2, el: HTMLInputElement) => {
+    freshFocusRef.current = idx;
+    try {
+      el.setSelectionRange(0, el.value.length);
+    } catch {
+      // Some input types/devices may ignore setSelectionRange
+    }
+  };
+
   const handleFieldChange = (
     idx: 0 | 1 | 2,
     raw: string,
+    prevVal: string,
     setter: React.Dispatch<React.SetStateAction<string>>,
     nextRef?: React.RefObject<HTMLInputElement | null>
   ) => {
-    const clean = raw.replace(/\D/g, '').slice(0, 2);
+    let clean = raw.replace(/\D/g, '');
+
+    // If user just focused a filled 2-digit box and mobile keyboard appended instead of replacing
+    if (freshFocusRef.current === idx && prevVal.length === 2 && clean.length > 2) {
+      if (clean.startsWith(prevVal)) {
+        clean = clean.slice(prevVal.length);
+      } else if (clean.endsWith(prevVal)) {
+        clean = clean.slice(0, clean.length - prevVal.length);
+      } else {
+        clean = clean.slice(-1);
+      }
+    }
+
+    freshFocusRef.current = null;
+    clean = clean.slice(0, 2);
     setter(clean);
     setError('');
+
     if (clean.length === 2) {
       if (idx < 2 && nextRef?.current) {
         nextRef.current.focus();
@@ -407,10 +452,12 @@ export default function App() {
   };
 
   const handleFieldBlur = (
-    val: string,
+    rawVal: string,
     setter: React.Dispatch<React.SetStateAction<string>>
   ) => {
-    if (val.length === 1) setter(`0${val}`);
+    freshFocusRef.current = null;
+    const clean = rawVal.replace(/\D/g, '');
+    if (clean.length === 1) setter(`0${clean}`);
   };
 
   const handleFieldKeyDown = (
@@ -458,7 +505,7 @@ export default function App() {
   let timerPhase: 'countdown' | 'go' | 'after' = 'countdown';
   let remainingMs = 0;
   if (target !== null) {
-    remainingMs = target - nowMs;
+    remainingMs = target - countdownNowMs;
     if (remainingMs > 0) {
       displayText = formatTimer(Math.ceil(remainingMs / 1000), false);
       timerPhase = 'countdown';
@@ -612,12 +659,7 @@ export default function App() {
         /* Screen 1: Start Mode Selector */
         <main className="flex min-h-0 flex-1 flex-col justify-between overflow-y-auto px-4 pt-3 pb-[calc(14px+env(safe-area-inset-bottom,0px))]">
           <div className="my-auto flex flex-col gap-3.5">
-            <div className="flex items-baseline justify-center gap-3">
-              <span className="text-[0.95rem] text-[#9a9a9a]">Time now</span>
-              <span className="font-mono text-[min(8.5vw,7.5vh)] leading-none font-bold text-[#ff2a1f] tabular-nums">
-                {formatClock(new Date(nowMs))}
-              </span>
-            </div>
+            <LiveClock />
 
             <p className="m-0 text-center text-[0.9rem] font-medium tracking-wide text-[#9a9a9a] uppercase">
               Select start mode
@@ -679,12 +721,7 @@ export default function App() {
         /* Screen 2: Fleet Start (5-4-1-0 Committee Boat Signal) */
         <main className="flex min-h-0 flex-1 flex-col justify-between overflow-y-auto px-4 pt-3 pb-[calc(14px+env(safe-area-inset-bottom,0px))]">
           <div className="my-auto flex flex-col gap-4">
-            <div className="flex items-baseline justify-center gap-3">
-              <span className="text-[0.95rem] text-[#9a9a9a]">Time now</span>
-              <span className="font-mono text-[min(8.5vw,7.5vh)] leading-none font-bold text-[#ff2a1f] tabular-nums">
-                {formatClock(new Date(nowMs))}
-              </span>
-            </div>
+            <LiveClock />
 
             <div>
               <p className="mb-2 text-center text-[0.9rem] text-[#9a9a9a]">
@@ -743,12 +780,7 @@ export default function App() {
         /* Screen 3: Staggered Start (Clock time hh:mm:ss) */
         <main className="flex min-h-0 flex-1 flex-col justify-between overflow-y-auto px-4 pt-3 pb-[calc(14px+env(safe-area-inset-bottom,0px))]">
           <div className="my-auto flex flex-col gap-3">
-            <div className="flex items-baseline justify-center gap-3">
-              <span className="text-[0.95rem] text-[#9a9a9a]">Time now</span>
-              <span className="font-mono text-[min(8.5vw,7.5vh)] leading-none font-bold text-[#ff2a1f] tabular-nums">
-                {formatClock(new Date(nowMs))}
-              </span>
-            </div>
+            <LiveClock />
 
             <p className="m-0 text-center text-[0.95rem] text-[#9a9a9a]">
               Start time (hh:mm:ss)
@@ -760,14 +792,15 @@ export default function App() {
                 type="text"
                 inputMode="numeric"
                 pattern="[0-9]*"
-                maxLength={2}
                 autoComplete="off"
                 placeholder="--"
                 aria-label="Hour"
                 value={hours}
-                onFocus={(e) => setTimeout(() => e.target.select(), 0)}
-                onChange={(e) => handleFieldChange(0, e.target.value, setHours, minuteRef)}
-                onBlur={() => handleFieldBlur(hours, setHours)}
+                onFocus={(e) => handleFieldFocus(0, e.currentTarget)}
+                onChange={(e) =>
+                  handleFieldChange(0, e.target.value, hours, setHours, minuteRef)
+                }
+                onBlur={(e) => handleFieldBlur(e.currentTarget.value, setHours)}
                 onKeyDown={(e) => handleFieldKeyDown(e, hours)}
                 className="w-[26vw] max-w-[175px] select-text rounded-xl border-2 border-[#ff2a1f] bg-black py-[0.04em] text-center font-mono text-[min(14vw,19vh)] font-bold text-[#ff2a1f] caret-[#ff2a1f] focus:outline-3 focus:outline-offset-2 focus:outline-white"
               />
@@ -777,14 +810,15 @@ export default function App() {
                 type="text"
                 inputMode="numeric"
                 pattern="[0-9]*"
-                maxLength={2}
                 autoComplete="off"
                 placeholder="--"
                 aria-label="Minute"
                 value={minutes}
-                onFocus={(e) => setTimeout(() => e.target.select(), 0)}
-                onChange={(e) => handleFieldChange(1, e.target.value, setMinutes, secondRef)}
-                onBlur={() => handleFieldBlur(minutes, setMinutes)}
+                onFocus={(e) => handleFieldFocus(1, e.currentTarget)}
+                onChange={(e) =>
+                  handleFieldChange(1, e.target.value, minutes, setMinutes, secondRef)
+                }
+                onBlur={(e) => handleFieldBlur(e.currentTarget.value, setMinutes)}
                 onKeyDown={(e) => handleFieldKeyDown(e, minutes, hourRef)}
                 className="w-[26vw] max-w-[175px] select-text rounded-xl border-2 border-[#ff2a1f] bg-black py-[0.04em] text-center font-mono text-[min(14vw,19vh)] font-bold text-[#ff2a1f] caret-[#ff2a1f] focus:outline-3 focus:outline-offset-2 focus:outline-white"
               />
@@ -794,14 +828,15 @@ export default function App() {
                 type="text"
                 inputMode="numeric"
                 pattern="[0-9]*"
-                maxLength={2}
                 autoComplete="off"
                 placeholder="--"
                 aria-label="Second"
                 value={seconds}
-                onFocus={(e) => setTimeout(() => e.target.select(), 0)}
-                onChange={(e) => handleFieldChange(2, e.target.value, setSeconds)}
-                onBlur={() => handleFieldBlur(seconds, setSeconds)}
+                onFocus={(e) => handleFieldFocus(2, e.currentTarget)}
+                onChange={(e) =>
+                  handleFieldChange(2, e.target.value, seconds, setSeconds)
+                }
+                onBlur={(e) => handleFieldBlur(e.currentTarget.value, setSeconds)}
                 onKeyDown={(e) => handleFieldKeyDown(e, seconds, minuteRef)}
                 className="w-[26vw] max-w-[175px] select-text rounded-xl border-2 border-[#ff2a1f] bg-black py-[0.04em] text-center font-mono text-[min(14vw,19vh)] font-bold text-[#ff2a1f] caret-[#ff2a1f] focus:outline-3 focus:outline-offset-2 focus:outline-white"
               />
