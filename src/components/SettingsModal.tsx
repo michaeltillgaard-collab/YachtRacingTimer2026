@@ -65,7 +65,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <Flag className="h-4 w-4" />
             </div>
             <div>
-              <h2 className="m-0 text-base font-bold leading-tight">Race Start Timer</h2>
+              <h2 className="m-0 text-base font-bold leading-tight">YachtRacing Timer</h2>
               <p className={`m-0 text-xs ${subCls}`}>Timer, sound, wind &amp; display setup</p>
             </div>
           </div>

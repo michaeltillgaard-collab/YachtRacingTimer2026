@@ -5,11 +5,12 @@ import {
   Flag,
   Maximize2,
   Minimize2,
+  Moon,
   RefreshCw,
   Settings,
   Sun,
-  Moon,
 } from 'lucide-react';
+import heroImg from './assets/images/yacht_racing_hero_1795955051910.jpg';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { SettingsModal, type DisplayTheme } from './components/SettingsModal';
@@ -72,10 +73,18 @@ function getDigitSizeClass(length: number): string {
   return 'text-[min(16.4vw,48vh)]';
 }
 
+const YachtLogoMark: React.FC<{ className?: string }> = ({ className = 'h-7 w-7' }) => (
+  <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
+    <path d="M16 4L7 22h9V4z" fill="#ff5a47" />
+    <path d="M18 9l8 13h-8V9z" fill="#ff5a47" opacity="0.85" />
+    <path d="M4 24h24l-3 4H7l-3-4z" fill="#ff5a47" />
+  </svg>
+);
+
 /**
  * Isolated live clock so setup inputs never re-render while typing.
  */
-const LiveClock: React.FC<{ isDay: boolean }> = ({ isDay }) => {
+const LiveClock: React.FC<{ isDay: boolean; compact?: boolean }> = ({ isDay, compact }) => {
   const [clockText, setClockText] = useState(() => formatClock(new Date()));
 
   useEffect(() => {
@@ -83,6 +92,23 @@ const LiveClock: React.FC<{ isDay: boolean }> = ({ isDay }) => {
     const id = setInterval(update, 250);
     return () => clearInterval(id);
   }, []);
+
+  if (compact) {
+    return (
+      <div className="flex items-baseline gap-2.5">
+        <span className={`text-xs font-medium ${isDay ? 'text-slate-500' : 'text-[#9a9a9a]'}`}>
+          Time now
+        </span>
+        <span
+          className={`font-mono text-2xl leading-none font-bold tabular-nums sm:text-3xl ${
+            isDay ? 'text-[#dc2626]' : 'text-[#ff2a1f]'
+          }`}
+        >
+          {clockText}
+        </span>
+      </div>
+    );
+  }
 
   return (
     <div className="flex items-baseline justify-center gap-3">
@@ -154,6 +180,7 @@ export default function App() {
     () => typeof document !== 'undefined' && !!document.documentElement.requestFullscreen
   );
   const [holdingCancel, setHoldingCancel] = useState(false);
+  const [heroLoaded, setHeroLoaded] = useState(true);
 
   const { wind, loading: windLoading, statusError: windError, refreshWind } = useLocalWind();
 
@@ -170,6 +197,7 @@ export default function App() {
   const lastFleetTriggerRef = useRef<number>(0);
 
   const isDay = theme === 'day';
+  const isFrontPage = target === null && setupScreen === 'choose';
 
   // Restore last entered clock start time on mount
   useEffect(() => {
@@ -188,7 +216,7 @@ export default function App() {
     document.body.classList.toggle('bg-black', !isDay);
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute('content', isDay ? '#f8fafc' : '#000000');
+      metaTheme.setAttribute('content', isDay ? '#f8fafc' : '#080e12');
     }
   }, [isDay]);
 
@@ -597,81 +625,121 @@ export default function App() {
   const isFlashing = target !== null && timerPhase === 'go' && startFlashEnabled;
 
   // Theme tokens
-  const bgPage = isFlashing ? 'flash-bg' : isDay ? 'bg-slate-50 text-slate-900' : 'bg-black text-[#ff2a1f]';
+  const bgPage = isFlashing
+    ? 'flash-bg'
+    : isDay
+    ? 'bg-slate-50 text-slate-900'
+    : isFrontPage
+    ? 'bg-[#080e12] text-white'
+    : 'bg-black text-[#ff2a1f]';
   const mutedText = isDay ? 'text-slate-600' : 'text-[#9a9a9a]';
   const warnText = isDay ? 'text-amber-600' : 'text-[#ffb020]';
   const iconBtnCls = isDay
     ? 'border-slate-300 bg-white text-slate-700 hover:text-slate-950 active:bg-slate-100'
-    : 'border-neutral-800 bg-black text-[#9a9a9a] hover:text-white active:bg-neutral-900';
+    : 'border-neutral-800 bg-[#0d151b] text-[#9a9a9a] hover:text-white active:bg-neutral-900';
   const primaryFillBtn = isDay
     ? 'border-[#dc2626] bg-[#dc2626] text-white active:bg-[#b91c1c]'
-    : 'border-[#ff2a1f] bg-[#ff2a1f] text-black active:bg-[#ff6a60]';
+    : 'border-[#ff5a47] bg-[#ff5a47] text-black active:bg-[#ff7a6b]';
   const primaryOutlineBtn = isDay
-    ? 'border-[#dc2626] bg-white text-[#dc2626] active:bg-red-50'
-    : 'border-[#ff2a1f] bg-black text-[#ff2a1f] active:bg-[#2a0805]';
+    ? 'border-slate-300 bg-white text-slate-900 hover:border-[#dc2626] active:bg-slate-100'
+    : 'border-neutral-800 bg-[#0d151b] text-white hover:border-[#ff5a47] active:bg-[#131f27]';
   const inputCls = isDay
     ? 'border-[#dc2626] bg-white text-[#dc2626] caret-[#dc2626] focus:outline-slate-900'
     : 'border-[#ff2a1f] bg-black text-[#ff2a1f] caret-[#ff2a1f] focus:outline-white';
 
   return (
     <div className={`relative flex h-full w-full flex-col font-sans ${bgPage}`}>
-      {/* Top Status Bar */}
-      <header className="z-10 flex shrink-0 items-center gap-1.5 px-3 pt-[calc(env(safe-area-inset-top,0px)+4px)] pb-1 text-[12px] sm:gap-2 sm:text-[13px]">
-        <button
-          type="button"
-          onClick={requestWakeLock}
-          className={`inline-flex min-h-[38px] items-center gap-1.5 bg-transparent px-1 py-1.5 text-left whitespace-nowrap font-inherit ${
-            wakeLockActive ? mutedText : warnText
-          }`}
-        >
-          <span
-            className={`h-[9px] w-[9px] shrink-0 rounded-full ${
-              wakeLockActive ? 'bg-[#18ff4d]' : 'bg-[#ffb020]'
-            }`}
-          />
-          <span>
-            {!wakeLockSupported
-              ? 'No wake lock'
-              : wakeLockActive
-              ? 'Screen stays on'
-              : 'Screen may turn off'}
-          </span>
-        </button>
+      {/* Top Bar */}
+      <header
+        className={`z-10 flex shrink-0 items-center justify-between gap-2 border-b px-3 pt-[calc(env(safe-area-inset-top,0px)+6px)] pb-2 sm:px-6 ${
+          isDay
+            ? 'border-slate-200 bg-white/95'
+            : isFrontPage
+            ? 'border-neutral-800/80 bg-[#0b1318]'
+            : 'border-neutral-900 bg-black'
+        }`}
+      >
+        {isFrontPage ? (
+          /* Front page brand lockup matching the screenshot */
+          <div className="flex min-w-0 items-center gap-2.5">
+            <YachtLogoMark className="h-7 w-7 shrink-0" />
+            <div className="min-w-0">
+              <div
+                className={`truncate text-base leading-tight font-bold tracking-tight sm:text-lg ${
+                  isDay ? 'text-slate-900' : 'text-white'
+                }`}
+              >
+                YachtRacing Timer
+              </div>
+              <div
+                className={`hidden text-[10px] font-semibold tracking-[0.18em] uppercase sm:block ${
+                  isDay ? 'text-slate-500' : 'text-slate-400'
+                }`}
+              >
+                Start with confidence
+              </div>
+            </div>
+          </div>
+        ) : (
+          /* Timer / Countdown status bar */
+          <div className="flex min-w-0 items-center gap-1.5 text-[12px] sm:gap-2.5 sm:text-[13px]">
+            <button
+              type="button"
+              onClick={requestWakeLock}
+              className={`inline-flex min-h-[38px] items-center gap-1.5 bg-transparent px-1 py-1 text-left whitespace-nowrap font-inherit ${
+                wakeLockActive ? mutedText : warnText
+              }`}
+            >
+              <span
+                className={`h-[9px] w-[9px] shrink-0 rounded-full ${
+                  wakeLockActive ? 'bg-[#18ff4d]' : 'bg-[#ffb020]'
+                }`}
+              />
+              <span>
+                {!wakeLockSupported
+                  ? 'No wake lock'
+                  : wakeLockActive
+                  ? 'Screen stays on'
+                  : 'Screen may turn off'}
+              </span>
+            </button>
 
-        <button
-          type="button"
-          onClick={ensureAudioReady}
-          className={`inline-flex min-h-[38px] items-center gap-1.5 bg-transparent px-1 py-1.5 text-left whitespace-nowrap font-inherit ${
-            !hornEnabled || soundReady ? mutedText : warnText
-          }`}
-        >
-          <span
-            className={`h-[9px] w-[9px] shrink-0 rounded-full ${
-              !hornEnabled
-                ? 'bg-neutral-500'
-                : soundReady
-                ? 'bg-[#18ff4d]'
-                : 'bg-[#ffb020]'
-            }`}
-          />
-          <span>
-            {!hornEnabled ? 'Muted' : soundReady ? 'Sound ready' : 'Sound: tap'}
-          </span>
-        </button>
+            <button
+              type="button"
+              onClick={ensureAudioReady}
+              className={`inline-flex min-h-[38px] items-center gap-1.5 bg-transparent px-1 py-1 text-left whitespace-nowrap font-inherit ${
+                !hornEnabled || soundReady ? mutedText : warnText
+              }`}
+            >
+              <span
+                className={`h-[9px] w-[9px] shrink-0 rounded-full ${
+                  !hornEnabled
+                    ? 'bg-neutral-500'
+                    : soundReady
+                    ? 'bg-[#18ff4d]'
+                    : 'bg-[#ffb020]'
+                }`}
+              />
+              <span>
+                {!hornEnabled ? 'Muted' : soundReady ? 'Sound ready' : 'Sound: tap'}
+              </span>
+            </button>
 
-        {target === null && setupScreen !== 'choose' && (
-          <button
-            type="button"
-            onClick={() => setSetupScreen('choose')}
-            aria-label="Change start mode"
-            title="Change start mode"
-            className={`inline-flex min-h-[34px] min-w-[34px] items-center justify-center rounded-lg border px-2 transition ${iconBtnCls}`}
-          >
-            <ArrowLeftRight className="h-4 w-4" />
-          </button>
+            {target === null && (
+              <button
+                type="button"
+                onClick={() => setSetupScreen('choose')}
+                aria-label="Change start mode"
+                title="Change start mode"
+                className={`inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg border px-2 transition ${iconBtnCls}`}
+              >
+                <ArrowLeftRight className="h-4 w-4" />
+              </button>
+            )}
+          </div>
         )}
 
-        <div className="ml-auto flex items-center gap-1.5">
+        <div className="ml-auto flex shrink-0 items-center gap-1.5">
           <PWAInstallButton />
 
           <button
@@ -683,7 +751,7 @@ export default function App() {
             }}
             aria-label={isDay ? 'Switch to Night mode' : 'Switch to Day mode'}
             title={isDay ? 'Night mode' : 'Day mode'}
-            className={`inline-flex min-h-[34px] min-w-[34px] items-center justify-center rounded-lg border px-2 transition ${iconBtnCls}`}
+            className={`inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg border px-2 transition ${iconBtnCls}`}
           >
             {isDay ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
           </button>
@@ -694,7 +762,7 @@ export default function App() {
               onClick={toggleFullscreen}
               aria-label={fullscreenActive ? 'Exit fullscreen' : 'Enter fullscreen'}
               title={fullscreenActive ? 'Exit fullscreen' : 'Fullscreen'}
-              className={`inline-flex min-h-[34px] min-w-[34px] items-center justify-center rounded-lg border px-2 transition ${iconBtnCls}`}
+              className={`inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg border px-2 transition ${iconBtnCls}`}
             >
               {fullscreenActive ? (
                 <Minimize2 className="h-4 w-4" />
@@ -712,7 +780,7 @@ export default function App() {
             }}
             aria-label="Open settings"
             title="Settings"
-            className={`inline-flex min-h-[34px] min-w-[34px] items-center justify-center rounded-lg border px-2 transition ${
+            className={`inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg border px-2 transition ${
               settingsOpen
                 ? 'border-[#18ff4d] bg-[#18ff4d]/15 text-[#18ff4d]'
                 : iconBtnCls
@@ -811,88 +879,154 @@ export default function App() {
           </div>
         </main>
       ) : setupScreen === 'choose' ? (
-        /* Screen 1: Start Mode Selector */
-        <main className="flex min-h-0 flex-1 flex-col justify-between overflow-y-auto px-4 pt-3 pb-[calc(14px+env(safe-area-inset-bottom,0px))]">
-          <div className="my-auto flex flex-col gap-3">
-            <LiveClock isDay={isDay} />
+        /* Screen 1: YachtRacing Timer Editorial Front Page */
+        <main className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-[calc(16px+env(safe-area-inset-bottom,0px))]">
+          {/* Hero Banner inspired by reference */}
+          <section className="relative w-full shrink-0 overflow-hidden border-b border-neutral-800/80 bg-gradient-to-br from-[#0b1318] via-[#122027] to-[#080d11]">
+            {heroLoaded && (
+              <img
+                src={heroImg}
+                alt="Racing keelboats under full sail"
+                referrerPolicy="no-referrer"
+                onError={() => setHeroLoaded(false)}
+                className="absolute inset-0 h-full w-full object-cover object-center opacity-75"
+              />
+            )}
+            <div className="absolute inset-0 bg-gradient-to-r from-[#081014]/95 via-[#081014]/75 to-[#081014]/25" />
 
-            <WindBadge
-              wind={wind}
-              unit={windUnit}
-              loading={windLoading}
-              statusError={windError}
-              onRefresh={refreshWind}
-              isDay={isDay}
-            />
-
-            <p
-              className={`mt-1 mb-0 text-center text-[0.88rem] font-medium tracking-wide uppercase ${mutedText}`}
-            >
-              Select start mode
-            </p>
-
-            <button
-              type="button"
-              onClick={() => chooseMode('fleet')}
-              className={`flex min-h-[86px] items-center gap-4 rounded-2xl border-2 px-5 py-3.5 text-left transition ${primaryFillBtn}`}
-            >
-              <div
-                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${
-                  isDay ? 'bg-white/20' : 'bg-black/15'
-                }`}
-              >
-                <Flag className={`h-6 w-6 ${isDay ? 'text-white' : 'text-black'}`} />
+            <div className="relative z-10 mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-12">
+              <div className="flex items-center gap-2.5">
+                <span className="h-[2px] w-5 bg-[#ff5a47]" aria-hidden="true" />
+                <span className="text-[11px] font-semibold tracking-[0.2em] text-slate-300 uppercase">
+                  Your moment starts here
+                </span>
               </div>
-              <div className="min-w-0 flex-1">
-                <div className="text-[1.15rem] font-bold leading-tight">
-                  Fleet Start ({fleetMinutes} min signal)
+
+              <h1 className="mt-2.5 mb-0 text-3xl leading-[1.08] font-extrabold tracking-tight text-white text-balance sm:text-5xl">
+                YachtRacing Timer<span className="text-[#ff5a47]">.</span>
+              </h1>
+
+              <p className="mt-2 mb-0 max-w-xl text-sm leading-relaxed text-slate-300 sm:text-base">
+                Eyes on the water. Confidence on the line.
+              </p>
+            </div>
+          </section>
+
+          {/* Controls & Live Telemetry Section */}
+          <section className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center gap-4 px-4 pt-4 sm:px-6 sm:pt-6">
+            {/* Live Clock, Wind & Readiness Row */}
+            <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <LiveClock isDay={isDay} compact />
+
+                <div className="flex items-center gap-3 text-xs">
+                  <button
+                    type="button"
+                    onClick={requestWakeLock}
+                    className={`inline-flex min-h-[36px] items-center gap-1.5 bg-transparent px-1 py-1 whitespace-nowrap ${
+                      wakeLockActive ? mutedText : warnText
+                    }`}
+                  >
+                    <span
+                      className={`h-2 w-2 rounded-full ${
+                        wakeLockActive ? 'bg-[#18ff4d]' : 'bg-[#ffb020]'
+                      }`}
+                    />
+                    <span>{wakeLockActive ? 'Screen on' : 'Wake lock off'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={ensureAudioReady}
+                    className={`inline-flex min-h-[36px] items-center gap-1.5 bg-transparent px-1 py-1 whitespace-nowrap ${
+                      !hornEnabled || soundReady ? mutedText : warnText
+                    }`}
+                  >
+                    <span
+                      className={`h-2 w-2 rounded-full ${
+                        !hornEnabled
+                          ? 'bg-neutral-500'
+                          : soundReady
+                          ? 'bg-[#18ff4d]'
+                          : 'bg-[#ffb020]'
+                      }`}
+                    />
+                    <span>
+                      {!hornEnabled ? 'Muted' : soundReady ? 'Sound ready' : 'Tap for sound'}
+                    </span>
+                  </button>
                 </div>
+              </div>
+
+              <div className="w-full md:w-auto md:min-w-[260px]">
+                <WindBadge
+                  wind={wind}
+                  unit={windUnit}
+                  loading={windLoading}
+                  statusError={windError}
+                  onRefresh={refreshWind}
+                  isDay={isDay}
+                />
+              </div>
+            </div>
+
+            {/* Start Mode Selection */}
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => chooseMode('fleet')}
+                className={`flex min-h-[88px] items-center gap-4 rounded-2xl border-2 px-5 py-4 text-left transition ${primaryFillBtn}`}
+              >
                 <div
-                  className={`mt-1 text-[0.88rem] leading-snug ${
-                    isDay ? 'text-white/90' : 'text-black/80'
+                  className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${
+                    isDay ? 'bg-white/20' : 'bg-black/15'
                   }`}
                 >
-                  All boats start together on committee boat signal
+                  <Flag className={`h-6 w-6 ${isDay ? 'text-white' : 'text-black'}`} />
                 </div>
-              </div>
-            </button>
+                <div className="min-w-0 flex-1">
+                  <div className="text-[1.15rem] font-bold leading-tight">
+                    Fleet Start ({fleetMinutes} min signal)
+                  </div>
+                  <div
+                    className={`mt-1 text-[0.88rem] leading-snug ${
+                      isDay ? 'text-white/90' : 'text-black/80'
+                    }`}
+                  >
+                    All boats start together on committee boat signal
+                  </div>
+                </div>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => chooseMode('clock')}
-              className={`flex min-h-[86px] items-center gap-4 rounded-2xl border-2 px-5 py-3.5 text-left transition ${primaryOutlineBtn}`}
-            >
-              <div
-                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border ${
-                  isDay
-                    ? 'border-red-200 bg-red-50'
-                    : 'border-[#ff2a1f]/40 bg-[#ff2a1f]/10'
-                }`}
+              <button
+                type="button"
+                onClick={() => chooseMode('clock')}
+                className={`flex min-h-[88px] items-center gap-4 rounded-2xl border px-5 py-4 text-left transition ${primaryOutlineBtn}`}
               >
-                <Clock className={`h-6 w-6 ${isDay ? 'text-[#dc2626]' : 'text-[#ff2a1f]'}`} />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="text-[1.15rem] font-bold leading-tight">
-                  Staggered Start (Clock time)
+                <div
+                  className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border ${
+                    isDay
+                      ? 'border-red-200 bg-red-50'
+                      : 'border-[#ff5a47]/40 bg-[#ff5a47]/10'
+                  }`}
+                >
+                  <Clock className={`h-6 w-6 ${isDay ? 'text-[#dc2626]' : 'text-[#ff5a47]'}`} />
                 </div>
-                <div className={`mt-1 text-[0.88rem] leading-snug ${mutedText}`}>
-                  Pursuit / individual start at fixed hh:mm:ss
+                <div className="min-w-0 flex-1">
+                  <div className="text-[1.15rem] font-bold leading-tight">
+                    Staggered Start (Clock time)
+                  </div>
+                  <div className={`mt-1 text-[0.88rem] leading-snug ${mutedText}`}>
+                    Pursuit / individual start at fixed hh:mm:ss
+                  </div>
                 </div>
-              </div>
-            </button>
-          </div>
-
-          <p
-            className={`mt-3 mb-0 text-center text-[0.8rem] leading-[1.35] ${
-              isDay ? 'text-slate-500' : 'text-[#777]'
-            }`}
-          >
-            Tap the gear icon above for sound test, display mode, and wind units.
-          </p>
+              </button>
+            </div>
+          </section>
         </main>
       ) : setupScreen === 'fleet-setup' ? (
         /* Screen 2: Fleet Start (5-4-1-0 Committee Boat Signal) */
-        <main className="flex min-h-0 flex-1 flex-col justify-center overflow-y-auto px-4 pt-2 pb-[calc(14px+env(safe-area-inset-bottom,0px))]">
+        <main className="mx-auto flex min-h-0 w-full max-w-xl flex-1 flex-col justify-center overflow-y-auto px-4 pt-2 pb-[calc(14px+env(safe-area-inset-bottom,0px))]">
           <div className="flex flex-col gap-3.5">
             <LiveClock isDay={isDay} />
 
@@ -941,7 +1075,11 @@ export default function App() {
               type="button"
               onPointerDown={() => startFleetCountdown(fleetMinutes)}
               onClick={() => startFleetCountdown(fleetMinutes)}
-              className={`min-h-[96px] rounded-2xl border-2 px-5 text-[1.55rem] font-extrabold tracking-wide ${primaryFillBtn}`}
+              className={`min-h-[96px] rounded-2xl border-2 px-5 text-[1.55rem] font-extrabold tracking-wide ${
+                isDay
+                  ? 'border-[#dc2626] bg-[#dc2626] text-white active:bg-[#b91c1c]'
+                  : 'border-[#ff2a1f] bg-[#ff2a1f] text-black active:bg-[#ff6a60]'
+              }`}
             >
               START {fleetMinutes}:00 NOW
             </button>
@@ -953,7 +1091,7 @@ export default function App() {
         </main>
       ) : (
         /* Screen 3: Staggered Start (Clock time hh:mm:ss) */
-        <main className="flex min-h-0 flex-1 flex-col justify-center overflow-y-auto px-4 pt-2 pb-[calc(14px+env(safe-area-inset-bottom,0px))]">
+        <main className="mx-auto flex min-h-0 w-full max-w-xl flex-1 flex-col justify-center overflow-y-auto px-4 pt-2 pb-[calc(14px+env(safe-area-inset-bottom,0px))]">
           <div className="flex flex-col gap-3">
             <LiveClock isDay={isDay} />
 
@@ -1042,7 +1180,11 @@ export default function App() {
             <button
               type="button"
               onClick={startClockCountdown}
-              className={`min-h-[58px] rounded-[14px] border-2 px-[18px] text-[1.15rem] font-semibold ${primaryFillBtn}`}
+              className={`min-h-[58px] rounded-[14px] border-2 px-[18px] text-[1.15rem] font-semibold ${
+                isDay
+                  ? 'border-[#dc2626] bg-[#dc2626] text-white active:bg-[#b91c1c]'
+                  : 'border-[#ff2a1f] bg-[#ff2a1f] text-black active:bg-[#ff6a60]'
+              }`}
             >
               Start countdown
             </button>
