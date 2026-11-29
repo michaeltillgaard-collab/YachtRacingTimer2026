@@ -1,0 +1,45 @@
+@import "tailwindcss";
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    background: #000000;
+    color: #ff2a1f;
+    overflow: hidden;
+    overscroll-behavior: none;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
+
+@keyframes blinkBg {
+  0% {
+    background-color: #18ff4d;
+  }
+  50% {
+    background-color: #000000;
+  }
+}
+
+@keyframes blinkTxt {
+  0% {
+    color: #000000;
+  }
+  50% {
+    color: #18ff4d;
+  }
+}
+
+.flash-bg {
+  animation: blinkBg 0.5s steps(1, end) infinite;
+}
+
+.flash-txt {
+  animation: blinkTxt 0.5s steps(1, end) infinite;
+}
+

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#000000" />
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <path d="M100 385 Q145 375 190 385 T280 385" fill="none" stroke="#5a0b07" stroke-width="10" />
+    <path d="M250 328 Q295 318 340 328 T395 328" fill="none" stroke="#5a0b07" stroke-width="10" />
+    <!-- Red Sailboat -->
+    <polygon points="100,332 292,354 268,380 116,366" fill="#ff2a1f" />
+    <polygon points="116,320 206,192 192,330" fill="#ff2a1f" />
+    <polygon points="214,226 276,342 204,332" fill="#ff2a1f" />
+    <!-- Green Sailboat -->
+    <polygon points="218,266 410,288 386,314 234,300" fill="#18ff4d" />
+    <polygon points="234,254 324,126 310,264" fill="#18ff4d" />
+    <polygon points="332,160 394,276 322,266" fill="#18ff4d" />
+  </g>
+</svg>

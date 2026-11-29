@@ -1,0 +1,6 @@
+{
+  "name": "Race Start Timer",
+  "description": "Sailboat race start countdown with audio signals, screen wake lock, and offline PWA support.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
